@@ -1,6 +1,6 @@
 // sw.js : ホーム画面の MEMoL を、電波がなくても開けるようにする小さな見張り番
 //   ページ本体は「まず取りに行き、だめなら手元の写し」。新しい版を出せば、次に開いたときに入れ替わる
-const CACHE = 'memol-v0.10.0';  // 12-26：jolil.jp/record/ へ引っ越した（看板と関所）
+const CACHE = 'memol-v0.10.1';  // 12-26：jolil.jp/record/ へ引っ越した（看板と関所）／memol を小文字に、上に JOLiL
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-512-maskable.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

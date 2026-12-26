@@ -8,7 +8,7 @@ if(/^#j=[0-9a-fA-F-]{36}$/.test(location.hash))location.replace('/record/'+locat
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>JOLiL</title>
-<meta name="description" content="転倒予防からはじめる、健康づくりプラットフォーム">
+<meta name="description" content="バランス測定から、健康を見つめる">
 <meta name="theme-color" content="#02060d">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -16,7 +16,7 @@ if(/^#j=[0-9a-fA-F-]{36}$/.test(location.hash))location.replace('/record/'+locat
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@800&display=swap" rel="stylesheet">
 <!--
   jolil.jp の看板（12-26 若の決定）
-  ・映画の予告ポスターのように、ロゴと一行だけ。扉もリンクも、作り手や法人の名も載せない
+  ・映画の予告ポスターのように、ロゴと言葉だけ（12-26 夜 若：「バランス測定から／健康を見つめる」）。扉もリンクも、作り手や法人の名も載せない
   ・まだ稼働前と分かる形にしておく。中（/record/ など）へは測定会の紙の QR から来た人だけが入る
 -->
 <style>
@@ -32,7 +32,7 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
   background:radial-gradient(circle,#ffffff 0 18%,#bfeaff 30%,rgba(120,205,255,.55) 52%,rgba(80,170,255,0) 72%);
   box-shadow:0 0 .22em .06em rgba(130,210,255,.55),0 0 .7em .2em rgba(80,160,255,.28);
   opacity:0;animation:lit 1.6s 2.2s ease-out forwards,float 5.5s 3.8s ease-in-out infinite}
-.tag{margin-top:clamp(22px,5vw,40px);font-size:clamp(14px,3.9vw,20px);letter-spacing:.14em;color:var(--s);text-align:center;padding:0 20px;
+.tag{line-height:1.9;margin-top:clamp(22px,5vw,40px);font-size:clamp(14px,3.9vw,20px);letter-spacing:.14em;color:var(--s);text-align:center;padding:0 20px;
   opacity:0;animation:rise 2s 3.4s ease-out forwards}
 .tag span{display:inline-block}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -43,6 +43,6 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 </head>
 <body>
 <h1 class="logo" aria-label="JOLiL">JOL<span class="i">ı<span class="orb"></span></span>L</h1>
-<p class="tag"><span>転倒予防からはじめる、</span><span>健康づくりプラットフォーム</span></p>
+<p class="tag"><span>バランス測定から</span><br><span>健康を見つめる</span></p>
 </body>
 </html>

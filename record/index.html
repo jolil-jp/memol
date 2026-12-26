@@ -12,13 +12,13 @@
 }catch(e){location.replace('/');}})();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>MEMoL 光の遊び</title>
+<title>JOLiL｜memol</title>
 <meta name="claude:search" content="MEMoL と Oral は、夜空のような画面で光の玉と遊ぶ、1日1回の頭とお口の体操の試作です。MEMoL では白い光の色の変化に合わせて手を出したり止めたりする遊びと、3×3のブロックを渡る光の順番を覚える遊びが日替わりで出て、五つの力を五角形のレーダーで示します。右下のロゴを押すと二つの光の玉がくるりと入れ替わり、Oral では「ぱ・た・か・ら」の声を聞き分けて光が応える試しができます。">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#02060d">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="MEMoL">
+<meta name="apple-mobile-web-app-title" content="JOLiL">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@800&display=swap" rel="stylesheet">
 <style>
@@ -328,11 +328,12 @@ const LOGO_FONT=fs=>`800 ${fs}px "Segoe UI","Open Sans","Arial Rounded MT Bold",
 const logo={s:1,a:1,orb:{x:0,y:0,vx:0,vy:0,ready:false},trail:[],trail2:[]};
 // 12-18 若「メモルとオラルは同じ画面。メモルの右下にオラルのロゴと光の玉。押すと二つの光の玉がローテーションするように回って入れ替わり、題名が変わる」
 let APP=location.hash==='#oral'?'oral':'memol';
-const LOGOS={memol:{pre:'MEM',glyph:'o',post:'L'},oral:{pre:'',glyph:'O',post:'ral'}};   // MEMoL は小文字 o、Oral は大文字 O に光の玉が宿る
+// 12-26 若：JOLiL が全体の名、memol・oral は小文字の中の機能。どちらも小文字 o に光の玉が宿る（玉のふるさとは上の JOLiL の i）
+const LOGOS={memol:{pre:'mem',glyph:'o',post:'l'},oral:{pre:'',glyph:'o',post:'ral'}};
 function logoGeom(app,fs,ax,base,align){
   ctx.font=LOGO_FONT(fs);const L=LOGOS[app];
   const wp=L.pre?ctx.measureText(L.pre).width:0,wg=ctx.measureText(L.glyph).width,wq=ctx.measureText(L.post).width;
-  const h=app==='memol'?(ctx.measureText('x').actualBoundingBoxAscent||fs*.54):(ctx.measureText('O').actualBoundingBoxAscent||fs*.72);
+  const h=ctx.measureText('x').actualBoundingBoxAscent||fs*.54;   // 12-26：どちらも小文字 o
   const tot=wp+wg+wq,x0=align==='right'?ax-tot:ax-tot/2;
   return {app,fs,L,x0,base,wp,wg,tot,ox:x0+wp+wg/2,oy:base-h/2,r:Math.max(3,(h/2)/1.375),cx:x0+tot/2,cy:base-fs*.36};
 }
@@ -343,6 +344,13 @@ function drawLogoText(g,alpha,scale=1){
   ctx.save();ctx.globalAlpha=clamp(alpha);ctx.translate(g.cx,g.cy);ctx.scale(scale,scale);ctx.translate(-g.cx,-g.cy);
   ctx.font=LOGO_FONT(g.fs);ctx.textBaseline='alphabetic';ctx.fillStyle='#e6f3ff';ctx.shadowColor='rgba(79,195,255,.45)';ctx.shadowBlur=g.fs*.12;
   if(g.L.pre)ctx.fillText(g.L.pre,g.x0,g.base);ctx.fillText(g.L.post,g.x0+g.wp+g.wg,g.base);ctx.restore();
+}
+// 12-26 若：memol・oral の上に JOLiL のロゴ。i の点は取る（玉は一つだけ。玉は i から来て、いまは o に宿っている）
+function drawJolTop(M,alpha){
+  if(alpha<=.01)return;const fs=M.fs*.42;ctx.save();ctx.globalAlpha=clamp(alpha)*.92;ctx.font=LOGO_FONT(fs);ctx.textBaseline='alphabetic';
+  const w=['JOL','ı','L'].map(x=>ctx.measureText(x).width),tot=w[0]+w[1]+w[2],x0=W/2-tot/2,base=M.base-M.fs*1.02;
+  ctx.fillStyle='#e6f3ff';ctx.shadowColor='rgba(79,195,255,.45)';ctx.shadowBlur=fs*.12;
+  ctx.fillText('JOL',x0,base);ctx.fillText('ı',x0+w[0],base);ctx.fillText('L',x0+w[0]+w[1],base);ctx.restore();
 }
 let swap=null,mainOrbPos={x:0,y:0};
 function drawHomeLogos(t,dt){
@@ -357,14 +365,14 @@ function drawHomeLogos(t,dt){
     const ra=A.r+(nC.r-A.r)*e,rb=B.r+(nM.r-B.r)*e;
     const ko=clamp(k/.42),ki=clamp((k-.5)/.5);   // 前半で奥へ消え、後半で奥から出てくる
     const so=Math.max(0,1-easeInBack(ko)),ao=1-ko*ko,si=.15+.85*(1+2.70158*Math.pow(ki-1,3)+1.70158*Math.pow(ki-1,2)),ai=clamp(ki*1.6);
-    drawLogoText(swap.oldMain,ao,so);drawLogoText(swap.oldCorner,ao,so);if(ki>0){drawLogoText(swap.newMain,ai,si);drawLogoText(swap.newCorner,ai,si);}
+    drawJolTop(swap.oldMain,1);drawLogoText(swap.oldMain,ao,so);drawLogoText(swap.oldCorner,ao,so);if(ki>0){drawLogoText(swap.newMain,ai,si);drawLogoText(swap.newCorner,ai,si);}
     logo.trail.push(a);logo.trail2.push(b);if(logo.trail.length>30)logo.trail.shift();if(logo.trail2.length>30)logo.trail2.shift();
     drawTrail(logo.trail,ra,p,1);drawTrail(logo.trail2,rb,p,1);drawOrb(a.x,a.y,ra,1,p);drawOrb(b.x,b.y,rb,1,p);
     mainOrbPos=e<.5?a:b;
     if(k>=1){o.x=b.x;o.y=b.y;o.vx=o.vy=0;logo.trail=[];logo.trail2=[];swap=null;}
     return;
   }
-  drawLogoText(M,logo.a,logo.s);
+  drawLogoText(M,logo.a,logo.s);drawJolTop(M,logo.a);
   const tx=M.ox+Math.sin(t*.9)*M.r*.25,ty=M.oy+Math.cos(t*1.3)*M.r*.2;
   if(!o.ready){o.x=tx;o.y=ty;o.ready=true;}
   o.vx+=(26*(tx-o.x)-6.5*o.vx)*dt;o.vy+=(26*(ty-o.y)-6.5*o.vy)*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;   // ばねとブレーキ（見た目だけ）
@@ -383,7 +391,7 @@ function doSwap(){
 }
 function logoM(){
   const fs=Math.min(W*.2,H*.28,220);ctx.font=LOGO_FONT(fs);
-  const wMEM=ctx.measureText('MEM').width,wo=ctx.measureText('o').width,wL=ctx.measureText('L').width;
+  const wMEM=ctx.measureText('mem').width,wo=ctx.measureText('o').width,wL=ctx.measureText('l').width;
   const xh=ctx.measureText('x').actualBoundingBoxAscent||fs*.54;
   const x0=W/2-(wMEM+wo+wL)/2,base=H*.38+fs*.36;
   return {fs,wMEM,wo,x0,base,r:Math.max(6,(xh/2)/1.375),ox:x0+wMEM+wo/2,oy:base-xh/2,cx:W/2,cy:base-fs*.36};
@@ -392,7 +400,7 @@ function drawLogo(m,t,dt){
   if(logo.a<=.01||logo.s<=.01)return;
   ctx.save();ctx.globalAlpha=clamp(logo.a);ctx.translate(m.cx,m.cy);ctx.scale(logo.s,logo.s);ctx.translate(-m.cx,-m.cy);
   ctx.font=LOGO_FONT(m.fs);ctx.textBaseline='alphabetic';ctx.fillStyle='#e6f3ff';ctx.shadowColor='rgba(79,195,255,.45)';ctx.shadowBlur=m.fs*.12;
-  ctx.fillText('MEM',m.x0,m.base);ctx.fillText('L',m.x0+m.wMEM+m.wo,m.base);ctx.restore();
+  ctx.fillText('mem',m.x0,m.base);ctx.fillText('l',m.x0+m.wMEM+m.wo,m.base);ctx.restore();
   const o=logo.orb,tx=m.ox+Math.sin(t*.9)*m.r*.25,ty=m.oy+Math.cos(t*1.3)*m.r*.2;
   if(!o.ready){o.x=tx;o.y=ty;o.ready=true;}
   o.vx+=(26*(tx-o.x)-6.5*o.vx)*dt;o.vy+=(26*(ty-o.y)-6.5*o.vy)*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;   // ばねとブレーキ（見た目だけ）
@@ -1098,7 +1106,7 @@ async function openJol(uuid){
   const showAll=()=>{
     out.append(jEl('h2',{text:'今日の JOLiL の結果'}),jCard(main));
     const keys=jolKeys();
-    if(jolSaved(keys,uuid)){out.append(jEl('div',{class:'jok',text:'この記録は、MEMoL にメモしてあります。'}),jEl('button',{class:'btn ghost',type:'button',text:'わたしの記録を見る',onclick:()=>{openRec();jolRec();}}));}
+    if(jolSaved(keys,uuid)){out.append(jEl('div',{class:'jok',text:'この記録は、memol にメモしてあります。'}),jEl('button',{class:'btn ghost',type:'button',text:'わたしの記録を見る',onclick:()=>{openRec();jolRec();}}));}
     else{const box=jEl('div',{class:'jsave'});
       box.append(jEl('button',{class:'btn',type:'button',text:'わたしの記録としてメモする',onclick:()=>jolMemo(box,null)}),
                  jEl('button',{class:'small',type:'button',text:'家族など、ほかの人の記録としてメモする',onclick:()=>{const n=(prompt('どなたの記録ですか？（呼び名はこのスマホの中だけに残ります）','')||'').trim().slice(0,20);if(n)jolMemo(box,n);}}));
@@ -1128,7 +1136,7 @@ async function jolRec(){
   if(k.mine.length){const g=await gather(k.mine);kids.push(...g.recs.map(r=>jCard(r)));if(g.pend)kids.push(jEl('div',{class:'jnote',text:`まだ届いていない記録が ${g.pend} 件あります。`}));}
   const groups={};k.others.forEach(o=>(groups[o.name]=groups[o.name]||[]).push(o));
   for(const [n,list] of Object.entries(groups)){const g=await gather(list);kids.push(jEl('div',{class:'jnote',text:`${n} さんの記録`}),...g.recs.map(r=>jCard(r,n)));if(g.pend)kids.push(jEl('div',{class:'jnote',text:`まだ届いていない記録が ${g.pend} 件あります。`}));}
-  $('jolilText').textContent='MEMoL にメモした JOLiL（ふらつき）の結果です。';
+  $('jolilText').textContent='memol にメモした JOLiL（ふらつき）の結果です。';
   box.replaceChildren(...kids);
 }
 
