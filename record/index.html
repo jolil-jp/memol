@@ -54,8 +54,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 <section class="scr on" id="home">
   <div class="sub" id="homeSub">光の玉と、すこし遊びましょう<br><span style="color:var(--s);font-size:.85em">2〜3分ほどです</span></div>
   <div id="homeOral" style="display:none;flex-direction:column;gap:14px;align-items:center;text-align:center">
-    <button class="btn" id="voiceGo">声の聞き分けを試す</button>
-    <div style="color:var(--s);font-size:14px">「今日の口の体操」は、ただいま作っているところです</div>
+    <button class="btn" id="ogGo">今日の口の体操</button>
+    <!-- 12-26 若の指示（ChatGPT 経由）：AI の聞き分けをゲームの反応に使うのは、特許の確かめが済むまで一般公開版に入れない → 試しの入口は隠す -->
+    <button class="btn ghost" id="voiceGo" style="display:none">声の聞き分けを試す</button>
   </div>
   <div id="homeDone" style="display:none;flex-direction:column;gap:14px;align-items:center;text-align:center">
     <div style="font-size:clamp(17px,4.2vw,21px);line-height:1.6">今日の頭の体操は、もう済みました。<br>また明日、光に会いに来てください</div>
@@ -90,6 +91,22 @@ button{font:inherit;color:inherit;cursor:pointer}
 #vActs button{min-height:46px;border-radius:23px;border:1px solid rgba(140,210,255,.3);background:rgba(20,50,90,.4);padding:0 16px;font-size:15px;color:var(--h)}
 #vNote{color:var(--q);font-size:12.5px;width:min(520px,100%);margin-top:6px}
 </style>
+<style>
+#og{justify-content:flex-start}
+#ogCue{position:fixed;left:50%;top:max(64px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);width:min(92vw,520px);text-align:center;
+  font-size:clamp(17px,4.4vw,22px);font-weight:700;line-height:1.55;text-shadow:0 0 12px rgba(2,6,13,.9);z-index:2}
+#ogEnd{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;gap:16px;align-items:center;text-align:center;z-index:3;
+  background:rgba(2,6,13,.72);border:1px solid rgba(140,210,255,.18);border-radius:22px;padding:22px 24px;width:min(86vw,420px)}
+#ogEnd h2{margin:0;font-size:clamp(20px,5vw,26px)}#ogEnd p{margin:0;color:var(--s);line-height:1.6}
+#ogMic{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3}
+</style>
+<section class="scr" id="og">
+  <button id="ogQuit" style="position:fixed;left:max(14px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));min-height:44px;border-radius:22px;border:1px solid rgba(140,210,255,.22);background:rgba(2,6,13,.5);padding:0 16px;font-size:15px;color:var(--h);z-index:4">やめる</button>
+  <div id="ogCue"></div>
+  <button class="btn" id="ogMic">マイクを使って始める</button>
+  <div id="ogEnd"><h2>おつかれさまでした</h2><p id="ogEndText"></p>
+    <button class="btn" id="ogAgain">もう一度</button><button class="btn ghost" id="ogBack">もどる</button></div>
+</section>
 <section class="scr" id="voice">
   <div id="vTop"></div>
   <div id="vPrompt">声を出すと、光が応えます</div>
@@ -414,7 +431,7 @@ function drawLogo(m,t,dt){
 // ② 白は「すぐ触れて」の合図。多くは「触れる色」に染まり、ときどき触れる前に「触れない色」に染まる → 手を止める
 //    染まるまでの遅れは、その人に合わせて動かす（止められたら遅く＝難しく、止められなければ早く＝易しく）
 // ③ ②のまま、ルール（どちらの色に触れるか）が不意に何度か入れ替わる
-const GAME_VERSION='0.8.2', SCORING_VERSION='0.7.0-仮';
+const GAME_VERSION='0.9.0', SCORING_VERSION='0.7.0-仮';   // 12-26：マスの遊びを直した（白い光の遊びの点数の版は据え置き）
 // 12-18 若「慣れるから、光の軌跡と白い光の遊びを、ランダムで出す」「1日1回」「『頭の測定』は頭が悪いみたい → 脳のはたらきチェック／頭の体操」
 // 12-17 23:46 若「エフェクトはそのまま、時間だけ少しだけ甘めに」→ 色が出てからの猶予 +0.1秒、ペースの下限 +0.2秒、叱らない時間 +0.05秒
 // 12-17 若「白を急いで押せたのに、赤になりかけで押してダメ扱いは……」→ ①変わった直後0.2秒は叱らない ②ぱっと変わる ③待つと損をする
@@ -638,9 +655,9 @@ function scoreAll(){
 let radarAnim=null;
 // ---------- いつものわたし：同じ点数の版で、直近5回の平均（3回たまってから。はじめの数回は慣れで上がるため） ----------
 function usualOf(hist,game=GAME){
-  const h=hist.filter(e=>e.scoringVersion===SCORING_VERSION&&(e.game||'hikari')===game).slice(-5);
+  const sv0=game==='kiseki'?K_SCORING_VERSION:SCORING_VERSION;const h=hist.filter(e=>e.scoringVersion===sv0&&(e.game||'hikari')===game).slice(-5);
   if(h.length<3)return null;
-  const ax=game==='kiseki'?KISEKI_AXES:HIKARI_AXES;
+  const ax=game==='kiseki'?KISEKI_AXES:HIKARI_AXES,sv=game==='kiseki'?K_SCORING_VERSION:SCORING_VERSION;
   const u={};ax.forEach(([k])=>{const v=h.map(e=>e.scores[k]).filter(x=>x!=null);u[k]=v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):null;});
   return {scores:u,n:h.length};
 }
@@ -667,15 +684,15 @@ function finish(){
   const r=GAME==='kiseki'?kScoreAll():scoreAll();run.result=r;run.endedAt=new Date().toISOString();
   const hist=store.get('history',[]);const prev=hist.length?hist[hist.length-1]:null;
   const usual=usualOf(hist);   // 今日の分を足す前の「いつものわたし」
-  hist.push({at:run.startedAt,game:GAME,scores:r.scores,scoringVersion:SCORING_VERSION,mode:run.mode});store.set('history',hist.slice(-60));
+  const SV=GAME==='kiseki'?K_SCORING_VERSION:SCORING_VERSION;run.scoringVersion=SV;hist.push({at:run.startedAt,game:GAME,scores:r.scores,scoringVersion:SV,mode:run.mode});store.set('history',hist.slice(-60));
   store.set('lastRun',run);   // 生データは端末の中だけ（日常の遊びはどこにも送らない）
-  showResult(r.scores,usual?{scores:usual.scores,label:'いつものわたし',usual:true}:(prev&&prev.scoringVersion===SCORING_VERSION?{scores:prev.scores,label:`前回（${new Date(prev.at).toLocaleDateString('ja-JP')}）`}:null));
+  showResult(r.scores,usual?{scores:usual.scores,label:'いつものわたし',usual:true}:(prev&&prev.scoringVersion===SV&&(prev.game||'hikari')===GAME?{scores:prev.scores,label:`前回（${new Date(prev.at).toLocaleDateString('ja-JP')}）`}:null));
 }
 function showResult(s,prev){
   show('result');
   $('scores').innerHTML=AXES.map(([k,l])=>`<div><small>${l}</small><b>${s[k]??'—'}</b></div>`).join('');$('scores').style.opacity=0;
   $('legend').innerHTML='<span><i></i>今日</span>'+(prev?`<span><i class="prev"></i>${prev.label}</span>`:'');
-  $('rawInfo').textContent=`記録番号 ${run.id.slice(0,8)}　出来事 ${run.events.length} 件　遊びの版 ${GAME_VERSION}　点数の版 ${SCORING_VERSION}`;$('copyMsg').textContent='';
+  $('rawInfo').textContent=`記録番号 ${run.id.slice(0,8)}　出来事 ${run.events.length} 件　遊びの版 ${GAME_VERSION}　点数の版 ${run.scoringVersion||SCORING_VERSION}`;$('copyMsg').textContent='';
   // できたことの方を先に見せる（点数が低めでも、いちばん光った力をほめる）
   const best=AXES.filter(([k])=>s[k]!=null).sort((a,b)=>s[b[0]]-s[a[0]])[0];
   // いつものわたしと比べられるときは、いつもより光った力を先に言う。下がった力は責めない
@@ -697,7 +714,7 @@ function radarStep(now){
   if(t>=D&&!A.done){A.done=true;$('scores').style.opacity=1;$('praise').style.opacity=1;[1047,1319,1568].forEach((f,i)=>tone(f,200,.14,'sine',(ac?ac.currentTime:0)+i*.12));}
 }
 function drawRadarTo(svgId,s,prev,k,ax=AXES){const AXES=ax;
-  const R=120,ang=i=>-Math.PI/2+i*2*Math.PI/5,pt=(v,i)=>[Math.cos(ang(i))*R*v/200,Math.sin(ang(i))*R*v/200];
+  const R=120,ang=i=>-Math.PI/2+i*2*Math.PI/AXES.length,pt=(v,i)=>[Math.cos(ang(i))*R*v/200,Math.sin(ang(i))*R*v/200];
   const ring=v=>AXES.map((_,i)=>pt(v,i).map(n=>n.toFixed(1)).join(',')).join(' ');
   const poly=sc=>AXES.map(([key],i)=>pt(sc[key]??0,i).map(n=>n.toFixed(1)).join(',')).join(' ');
   let h='<defs><filter id="gl" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>';
@@ -720,14 +737,17 @@ $('copyRaw').addEventListener('click',async()=>{
 // ================= 光の軌跡（3×3 のブロックを、光の玉がひゅんひゅん渡る）=================
 // ① 同じ順番でなぞる ② 逆の順番でなぞる ③ 少し待ってから、同じ順番でなぞる
 // 長さはその人に合わせて伸び縮み：できたら一つ長く、同じ長さで2回しくじったら次の段へ
+// 12-26 若「マスの方は難しすぎる」「軌跡は見づらい。マスに後ろからボワッと光が灯るだけでいい」「サクッと遊べるように」
+//   「玉がゆっくり飛ぶ待ち時間そのものが、すでに覚えておく力を試している」
+//   → 玉は飛ばさず、マスが後ろから灯って消える／同じ順だけ／2つから／1マス約0.6秒（K_ON_MS＋K_GAP_MS。スマホで触って加減を決める）／1分ほど
+//   逆の順・待ってからの段は外した（監修の方が付いてから、要れば足す）
 const KISEKI_PHASES=[
-  {key:'A',kind:'forward',start:3,maxTrials:8,capSec:75,step:'1 / 3',text:'光の玉が、ブロックを順に渡ります。<br>同じ順番で、ブロックに触れてください',demo:[['blue','blue','覚えて、なぞる']]},
-  {key:'B',kind:'backward',start:3,maxTrials:6,capSec:60,step:'2 / 3',text:'こんどは<b>逆の順番</b>です。<br>最後に光ったブロックから、さかのぼって触れてください',demo:[['blue','blue','さかのぼる']]},
-  {key:'C',kind:'delay',start:3,maxTrials:4,capSec:55,step:'3 / 3',text:'光の玉が渡ったあと、<b>少し待って</b>から触れます。<br>そのまま、覚えておいてください',demo:[['blue','blue','覚えておく']]},
+  {key:'A',kind:'forward',start:2,maxTrials:10,capSec:60,step:'',text:'マスが、順番に光ります。<br>光った順番に、マスに触れてください',demo:[['blue','blue','覚えて、なぞる']]},
 ];
-const KISEKI_AXES=[['span','記憶の広さ'],['back','逆たどり'],['hold','覚えておく力'],['acc','正確さ'],['tempo','再現の速さ']];
+const KISEKI_AXES=[['span','覚えられた数'],['acc','正確さ'],['tempo','なぞる速さ']];
+const K_SCORING_VERSION='0.8.0-仮';   // 12-26：段と見せ方を変えたので、前の点数とは比べない（白い光の遊びの点数の版は別に持つ）
 const KBASE={span:5,back:4,holdRatio:.85,acc:.85,itiMs:700};
-const K_STEP_MS=720, K_DELAY_MS=3000, K_IDLE_MS=8000;
+const K_ON_MS=450, K_GAP_MS=150, K_STEP_MS=K_ON_MS+K_GAP_MS, K_DELAY_MS=3000, K_IDLE_MS=8000;   // 灯っている時間＋消えている間＝1マスの間
 let K=null;
 function kGeom(){
   const size=Math.min(W*.86,H*.56,460),cell=size/3,gap=cell*.14,cx=W/2,cy=H*.54,x0=cx-size/2,y0=cy-size/2;
@@ -736,6 +756,7 @@ function kGeom(){
 function kSeq(n){const s=[];while(s.length<n){const i=(Math.random()*9)|0;if(i!==s[s.length-1]&&!(s.length>1&&i===s[s.length-2]))s.push(i);}return s;}
 function kStartPhase(){
   const p=PHASES[pi],now=performance.now();
+  if(pi===0&&run)run.settings.kiseki={start:p.start,onMs:K_ON_MS,gapMs:K_GAP_MS,idleMs:K_IDLE_MS,maxTrials:p.maxTrials,capSec:p.capSec,stopAfterFailsAtLen:2,scoringVersion:K_SCORING_VERSION};
   if(!K||pi===0)K={on:true,glow:Array(9).fill(0),bad:Array(9).fill(0),orb:{x:W/2,y:H*.54,vx:0,vy:0,a:0,tx:W/2,ty:H*.54},trail:[],best:{}};
   Object.assign(K,{on:true,phase:p,phStart:now,len:p.kind==='delay'?Math.max(3,(K.best.A||3)-1):p.start,trials:0,failAtLen:0,mode:'idle'});
   run.phases.push({key:p.key,kind:p.kind,startMs:ms(now),endMs:null});
@@ -755,9 +776,8 @@ function kTrial(){
   if(K.trials>=p.maxTrials||now-K.phStart>p.capSec*1000){kEndPhase();return;}
   K.seq=kSeq(K.len);K.pos=0;K.trials++;kDots();K.lastTap=null;K.taps=[];
   run.events.push({t:ms(now),type:'trialStart',phase:p.key,len:K.len,seq:K.seq.slice()});
-  $('kcue').textContent='光の動きを、よく見ていてください';
-  K.mode='show';K.showI=0;K.showAt=now+500;K.fl=null;K.trail=[];
-  const b=kGeom().blocks[K.seq[0]];K.orb.x=b.cx;K.orb.y=b.cy;K.orb.a=0;   // 玉は最初のブロックの上に灯る（真ん中から飛んでこない）
+  $('kcue').textContent='光るマスを、よく見ていてください';
+  K.mode='show';K.showI=0;K.showAt=now+450;K.fl=null;K.trail=[];K.orb.a=0;   // 12-26：玉は使わない
 }
 // 12-18 若「まっすぐ飛ぶと、上へ行くとき真ん中も通って分かりにくい」→ ブロックの上を越えるように山なりに飛ぶ。
 //   飛んでいる間は光を少し弱め、着いたときに強く光る。着いたブロックと、触れたブロックは、ぷくっと膨らむ
@@ -780,11 +800,11 @@ function kFrame(now,dt){
   if(!K.sz){K.sz=Array(9).fill(0);K.sv=Array(9).fill(0);}
   if(K.mode==='show'&&now>=K.showAt){
     if(K.showI<K.seq.length){
-      const i=K.seq[K.showI],b=g.blocks[i];
-      if(K.showI===0){o.x=b.cx;o.y=b.cy;K.fl={x0:b.cx,y0:b.cy,x1:b.cx,y1:b.cy,cx:b.cx,cy:b.cy,t0:now-1,dur:1,block:i,arrived:false,dim:0};}
-      else kFly(o,{x:b.cx,y:b.cy,block:i},now);
+      const i=K.seq[K.showI];
+      kLight(i,now);tone(SCALE[i%SCALE.length],200,.12);   // 12-26：マスが後ろからボワッと灯る
+      run.events.push({t:ms(now),type:'showStep',phase:K.phase.key,i:K.showI,block:i});
       K.showI++;K.showAt=now+K_STEP_MS;
-    }else if(!K.fl||K.fl.arrived){
+    }else if(now>=K.showAt){   // 最後のマスが消えたら、すぐ答える番
       if(K.phase.kind==='delay'){K.mode='hold';K.holdUntil=now+K_DELAY_MS;$('kcue').textContent='そのまま、覚えておいてください';}
       else kInput(now);
     }
@@ -801,11 +821,12 @@ function kFrame(now,dt){
   if(K.mode==='hold'){o.a=Math.max(0,o.a-dt*2);if(now>=K.holdUntil)kInput(now);}
   // 12-18 若「答える番になったとき、玉が最後の場所に残っていると紛らわしい」→ 答える番では玉はいったん消え、最初に触れた瞬間にそこへ現れる
   //   （最初のブロックの上に置いておくと、一つ目の答えを教えてしまうため）
-  if(K.mode==='input'){if(K.lastTap==null)o.a=K.phase.kind==='backward'?Math.max(.5,o.a-dt*1.5):Math.max(0,o.a-dt*3);else if(K.fl&&K.fl.arrived)o.a=Math.max(.35,o.a-dt*1.2);if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
+  if(K.mode==='input'){o.a=0;if(now-(K.lastTap||K.inputAt)>K_IDLE_MS)kResult(false,now,'idle');}
   K.trail.push({x:o.x,y:o.y});if(K.trail.length>40)K.trail.shift();
   // ブロック：ふだんは静かな紺。光が着くと、ほのかに青く灯ってゆっくり消え、ぷくっと膨らんで戻る（ばねは見た目だけ）
+  if(!K.lit)K.lit=Array(9).fill(-1);
   g.blocks.forEach((b,i)=>{
-    K.glow[i]=Math.max(0,K.glow[i]-dt*.9);K.bad[i]=Math.max(0,K.bad[i]-dt*1.5);
+    K.glow[i]=Math.max(0,K.glow[i]-dt*1.6);K.bad[i]=Math.max(0,K.bad[i]-dt*1.5);
     K.sv[i]+=(-260*K.sz[i]-15*K.sv[i])*dt;K.sz[i]+=K.sv[i]*dt;
     const sc=1+clamp(K.sz[i],-.08,.2),w=b.w*sc,h=b.h*sc,x=b.cx-w/2,y=b.cy-h/2,r=w*.2;
     ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);
@@ -814,11 +835,18 @@ function kFrame(now,dt){
     if(gl>0||bd>0){const gg=ctx.createRadialGradient(b.cx,b.cy,0,b.cx,b.cy,w*.75);
       gg.addColorStop(0,`rgba(${bd>gl?'255,140,150':'120,200,255'},${.38*Math.max(gl,bd)})`);gg.addColorStop(1,'rgba(0,0,0,0)');
       ctx.globalCompositeOperation='lighter';ctx.fillStyle=gg;ctx.fill();ctx.globalCompositeOperation='source-over';}
+    // 12-26：見せる番の灯り。マスの後ろから光がふくらみ（約0.08秒）、灯ったまま、K_ON_MS で消える
+    const lt=K.lit[i]>=0?(now-K.lit[i]):-1;
+    if(lt>=0&&lt<K_ON_MS+120){const up=clamp(lt/80),down=1-clamp((lt-(K_ON_MS-120))/240),L=up*down;
+      ctx.save();ctx.globalCompositeOperation='lighter';
+      const g2=ctx.createRadialGradient(b.cx,b.cy,w*.05,b.cx,b.cy,w*.9);g2.addColorStop(0,`rgba(200,240,255,${.85*L})`);g2.addColorStop(.45,`rgba(110,195,255,${.55*L})`);g2.addColorStop(1,'rgba(40,120,255,0)');
+      ctx.fillStyle=g2;ctx.fillRect(b.cx-w,b.cy-h,w*2,h*2);ctx.restore();
+      ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fillStyle=`rgba(150,215,255,${.35*L})`;ctx.fill();}
+    else if(lt>=K_ON_MS+120)K.lit[i]=-1;
     ctx.strokeStyle=`rgba(${bd>gl?'255,160,170':'150,215,255'},${.22+.55*Math.max(gl,bd)})`;ctx.lineWidth=1.5;ctx.stroke();
   });
-  const p=pal('blue','blue',0),r=g.cell*.11;
-  if(o.a>0){drawTrail(K.trail,r,p,o.a);drawOrb(o.x,o.y,r,o.a,p);}
 }
+function kLight(i,now){if(!K.lit)K.lit=Array(9).fill(-1);K.lit[i]=now;kPop(i,2.2);}
 function kInput(now){K.mode='input';K.inputAt=now;$('kcue').textContent=K.phase.kind==='backward'?'逆の順番で、触れてください':'同じ順番で、触れてください';
   run.events.push({t:ms(now),type:'inputStart',phase:K.phase.key});}
 $('trail').addEventListener('pointerdown',e=>{
@@ -830,9 +858,7 @@ $('trail').addEventListener('pointerdown',e=>{
   const iti=K.lastTap!=null?Math.round(tAbs-K.lastTap):null;K.lastTap=tAbs;
   run.events.push({t:ms(tAbs),type:'tap',phase:K.phase.key,block:i,expected:want,pos:K.pos,correct:ok,itiMs:iti,rtFromInputMs:K.pos===0?Math.round(tAbs-K.inputAt):null});
   const b=g.blocks[i],tn=performance.now();
-  if(K.pos===0){K.orb.x=b.cx;K.orb.y=b.cy;K.orb.a=1;K.trail=[];K.fl={x0:b.cx,y0:b.cy,x1:b.cx,y1:b.cy,cx:b.cx,cy:b.cy,t0:tn-1,dur:1,block:i,arrived:true,dim:0};}   // 最初に触れた瞬間、そこに玉が現れる
-  else{kFly(K.orb,{x:b.cx,y:b.cy,block:i},tn);K.fl.dur=Math.min(K.fl.dur,300);}   // 二つ目からは、触れたブロックへ飛んでいく（あなたの分身）
-  kPop(i,2.4);
+  kPop(i,2.4);   // 12-26：玉は飛ばさない。触れたマスがほのかに灯って応える
   if(ok){K.glow[i]=1;tone(SCALE[i%SCALE.length],170,.13);K.pos++;if(K.pos>=K.seq.length)kResult(true,performance.now());}
   else{K.bad[i]=.8;tone(247,220,.09,'triangle');kResult(false,performance.now());}
 });
@@ -841,22 +867,21 @@ function kResult(ok,now,why){
   run.events.push({t:ms(now),type:'trialEnd',phase:p.key,len:K.len,ok,correctItems:K.pos,why:why||null});
   if(ok){K.best[p.key]=Math.max(K.best[p.key]||0,K.len);K.len++;K.failAtLen=0;$('kcue').textContent='おみごと';
     setTimeout(()=>{const g=kGeom();g.blocks.forEach((b,i)=>{K.glow[i]=.6;kPop(i,1.2);});[1047,1319].forEach((f,j)=>tone(f,180,.12,'sine',(ac?ac.currentTime:0)+j*.12));},150);
-    setTimeout(kTrial,1300);}
+    setTimeout(kTrial,950);}
   else{K.failAtLen++;$('kcue').textContent=K.failAtLen>=2?'ここまでにしましょう':'もう一度、同じ長さで';
-    if(K.failAtLen>=2)setTimeout(kEndPhase,1300);else setTimeout(kTrial,1500);}
+    if(K.failAtLen>=2)setTimeout(kEndPhase,1100);else setTimeout(kTrial,1100);}
 }
 function kEndPhase(){
   const now=performance.now();run.events.push({t:ms(now),type:'phaseEnd',phase:K.phase.key});run.phases[run.phases.length-1].endMs=ms(now);
   K.mode='idle';$('kdots').innerHTML='';
   if(pi<PHASES.length-1)setTimeout(()=>guide(pi+1),700);else{K.on=false;setTimeout(finish,700);}
 }
-function kGuideDemo(t){   // 説明の見本：小さな3×3を、光の玉が渡る
+function kGuideDemo(t){   // 説明の見本：小さな3×3のマスが、順に灯る（12-26：玉は飛ばない）
   const d=document.querySelector('#gDemo div');if(!d)return;const b=d.getBoundingClientRect(),s=22,cx=b.left+b.width/2,cy=b.top+44;
-  ctx.strokeStyle='rgba(150,215,255,.35)';ctx.lineWidth=1;
-  for(let i=0;i<9;i++){const x=cx+((i%3)-1)*s,y=cy+(((i/3)|0)-1)*s;ctx.strokeRect(x-8,y-8,16,16);}
-  const route=pi===1?[8,4,0,2]:[0,4,8,6],f=(t*1.2)%route.length,k=Math.floor(f),e=f-k,a=route[k],bb=route[(k+1)%route.length];
-  const P=i=>[cx+((i%3)-1)*s,cy+(((i/3)|0)-1)*s],[x1,y1]=P(a),[x2,y2]=P(bb),ee=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;
-  drawOrb(x1+(x2-x1)*ee,y1+(y2-y1)*ee,4,1,pal('blue','blue',0));
+  const route=[0,5,7],cyc=(K_STEP_MS*route.length+900)/1000,f=(t%cyc)*1000,k=Math.floor(f/K_STEP_MS),lt=f-k*K_STEP_MS;
+  for(let i=0;i<9;i++){const x=cx+((i%3)-1)*s,y=cy+(((i/3)|0)-1)*s,on=k<route.length&&route[k]===i&&lt<K_ON_MS;
+    ctx.fillStyle=on?'rgba(170,225,255,.85)':'rgba(18,28,52,.6)';ctx.fillRect(x-8,y-8,16,16);
+    ctx.strokeStyle='rgba(150,215,255,.35)';ctx.lineWidth=1;ctx.strokeRect(x-8,y-8,16,16);}
 }
 function kScoreAll(){
   const E=run.events,te=E.filter(e=>e.type==='trialEnd'),of=k=>te.filter(e=>e.phase===k);
@@ -869,9 +894,7 @@ function kScoreAll(){
   const iti=median(itis);
   const sc=v=>v==null||!isFinite(v)?null:Math.round(clamp(v,0,200));
   const scores={
-    span:sc(sf?100*sf/KBASE.span:null),                              // 記憶の広さ：同じ順番でなぞれた、いちばん長い数
-    back:sc(sb?100*sb/KBASE.back:null),                              // 逆たどり：逆の順番でなぞれた、いちばん長い数
-    hold:sc(sf&&sd?100*(sd/sf)/KBASE.holdRatio:null),                // 覚えておく力：少し待っても、どれだけ保てたか
+    span:sc(sf?100*sf/KBASE.span:null),                              // 覚えられた数：同じ順番でなぞれた、いちばん長い数
     acc:sc(acc!=null?100*acc/KBASE.acc:null),                        // 正確さ：なぞった場所と順番が合っていた割合
     tempo:sc(iti?100*KBASE.itiMs/iti:null),                          // 再現の速さ：思い出しながら次のブロックに触れるまでの間
   };
@@ -890,6 +913,18 @@ function openVoice(){show('voice');vMsg('声を出すと、光が応えます');
   $('vMic').style.display=V.on?'none':'';['vCal','vQuiz','vFree','vCopy'].forEach(id=>$(id).style.display=V.on&&V.model?'':'none');if(V.on)$('vCal').style.display='';}
 function vMsg(h){$('vPrompt').innerHTML=h;}
 function vStat(h){$('vStat').innerHTML=h;}
+// 12-26：マイクを開くところだけを、口の体操のゲームと分け合う（録音はしない。音の大きさと出はじめだけを使う）
+async function micStart(){
+  if(V.on)return true;
+  try{V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}catch(e){return 'mic';}
+  try{
+    V.ac=new (window.AudioContext||window.webkitAudioContext)();await V.ac.resume();V.sr=V.ac.sampleRate;
+    const src=V.ac.createMediaStreamSource(V.stream),pr=V.ac.createScriptProcessor(512,1,1);
+    pr.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);e.outputBuffer.getChannelData(0).fill(0);vBuf(x);};
+    src.connect(pr);pr.connect(V.ac.destination);V.pr=pr;V.on=true;return true;
+  }catch(e){return 'audio';}
+}
+function micStop(){try{V.stream&&V.stream.getTracks().forEach(t=>t.stop());}catch(e){}try{V.pr&&V.pr.disconnect();V.ac&&V.ac.close();}catch(e){}V.on=false;V.stream=V.pr=V.ac=null;V.state='idle';}
 async function vStart(){
   try{
     V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -946,6 +981,7 @@ function vTrain(){
 function vClassify(f){const q=V.model.z(f);const ds=VK.map(k=>[k,Math.sqrt(V.model.cen[k].reduce((a,c,i)=>a+(c-q[i])**2,0))]).sort((a,b)=>a[1]-b[1]);
   return {k:ds[0][0],conf:(ds[1][1]-ds[0][1])/(ds[1][1]+1e-6)};}
 function vOnset(f,tOn,tDone){
+  if(scene==='og'){ogOnset(tOn);return;}   // 12-26：口の体操のゲームでは、声の出はじめの時刻だけを使う（音の聞き分けはしない）
   V.ripples.push({t0:performance.now(),a:Math.min(1,V.rms*25)});
   if(V.mode==='cal'){
     const k=VK[V.calI];(V.cal[k]=V.cal[k]||[]).push(f);V.pulse[k]=1;tone(SCALE[V.calI*2],90,.06);
@@ -990,6 +1026,83 @@ $('vQuiz').addEventListener('click',()=>{if(!V.model)return;V.mode='quiz';V.tall
 $('vFree').addEventListener('click',()=>{if(!V.model)return;V.mode='free';V.quiz=null;vTarget(null);vMsg('自由に「ぱ・た・か・ら」と言ってみてください');vShowStat();});
 $('vCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify({app:'OR',kind:'voiceTest',version:GAME_VERSION,ua:navigator.userAgent,sr:V.sr,bands:V_BANDS,cal:V.cal,tally:V.tally,log:V.log}));vStat('記録を写しました（クリップボード）');}catch(e){vStat('この画面では写せませんでした');}});
 $('vBack').addEventListener('click',()=>{V.mode=V.model?'free':V.mode;show('home');});
+
+// ================= oral：口の体操（声のタイミングのゲーム、第1段）=================
+// 12-26 若の発案（ChatGPT 経由のメール）：スマホ縦画面、4本の細い縦の筋と手前の太い横の判定線。左からパ・タ・カ・ラ。
+//   カタカナ入りの光の玉が上から降り、線と重なるときに声を出すと弾ける。
+//   第1段は声の「ある・なし」と「タイミング」だけを見る。どの音を言ったかは見分けないし、見分けたとも表示しない。
+//   声を出している間は音を鳴らさない（自分の声と混ざらないように）。合図は、始まる前の3・2・1と、目で見る予告で伝える。
+//   速さや回数を、医療の物差しには使わない。録音もしない
+const OG_KANA=['パ','タ','カ','ラ'];
+const OG_PATTERNS=[[0,1,2,3],[0,1,2,3],[3,2,1,0],[3,2,1,0],[1,2,3,0],[1,2,3,0]];   // パタカラ×2、ラカタパ×2、タカラパ×2
+const OG_BEAT=900, OG_REST=1, OG_FALL=2000, OG_EARLY=230, OG_LATE=330;   // 1音の間（ミリ秒）／型と型の間の休み（拍）／降りる時間／早め・遅めの許し
+let OG=null;
+function ogGeom(){const lw=Math.min(W*.2,110),x0=W/2-lw*1.5;return {lanes:[0,1,2,3].map(i=>x0+i*lw),lw,top:H*.2,line:H*.8};}
+function openOg(){show('og');$('ogEnd').style.display='none';$('ogCue').innerHTML='光の玉が線に重なったら、<br>声を出しましょう';
+  $('ogMic').style.display=V.on?'none':'';if(V.on)ogStart();}
+async function ogMicGo(){const r=await micStart();
+  if(r!==true){$('ogCue').innerHTML=r==='mic'?'マイクを使えませんでした<br><small style="font-weight:400">マイクの使用を許可してから、もう一度お試しください</small>':'音の仕組みを始められませんでした';return;}
+  $('ogMic').style.display='none';ogStart();}
+function ogStart(){
+  const notes=[];let beat=0;
+  OG_PATTERNS.forEach(pt=>{pt.forEach(l=>{notes.push({lane:l,beat,hit:false,miss:false,id:notes.length});beat++;});beat+=OG_REST;});
+  const now=performance.now(),t0=now+3200+OG_FALL;   // 3・2・1 のあと、最初の玉が降りてくる
+  notes.forEach(n=>n.t=t0+n.beat*OG_BEAT);
+  OG={on:true,t0,notes,end:notes[notes.length-1].t+1200,flash:0,offsets:[],extra:0};
+  $('ogEnd').style.display='none';
+  const el=$('count');let n=3;$('og').appendChild(el);   // 3・2・1（声を出す前なので、ここは音を鳴らしてよい）
+  const tick=()=>{if(scene!=='og'||!OG)return;el.textContent=n>0?n:'';el.style.transition='none';el.style.opacity=1;el.style.transform='scale(.4)';
+    requestAnimationFrame(()=>{el.style.transition='transform .35s cubic-bezier(.3,1.6,.5,1),opacity .6s .35s';el.style.transform='scale(1)';el.style.opacity=0;});
+    if(n>0){tone(660,150);n--;setTimeout(tick,1000);}else{tone(990,260);setTimeout(()=>$('play').appendChild(el),700);$('ogCue').innerHTML='線に重なったら、声を';}};
+  tick();
+}
+function ogOnset(tOn){
+  if(!OG||!OG.on)return;
+  if(tOn<OG.t0-OG_EARLY-400)return;   // 始まる前（3・2・1 の音を拾ったときなど）は数えない
+  let best=null;
+  for(const n of OG.notes){if(n.hit||n.miss)continue;const d=tOn-n.t;if(d>=-OG_EARLY&&d<=OG_LATE&&(!best||Math.abs(d)<Math.abs(best.d)))best={n,d};}
+  if(best){best.n.hit=true;best.n.hitAt=performance.now();OG.offsets.push(Math.round(best.d));const g=ogGeom();
+    burst(g.lanes[best.n.lane],g.line,pal('blue','blue',0),22);OG.flash=1;}
+  else OG.extra++;
+}
+function ogFrame(now,dt){
+  if(!OG)return;const g=ogGeom(),p=pal('blue','blue',0),r=Math.min(g.lw*.3,30);
+  // 縦の細い筋と、手前の太い判定線
+  ctx.save();ctx.lineCap='round';
+  g.lanes.forEach(x=>{ctx.strokeStyle='rgba(150,215,255,.14)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x,g.top-40);ctx.lineTo(x,g.line+30);ctx.stroke();});
+  // 線は、玉が近づくほど灯る（目で見る予告）
+  let near=0;if(OG.on)for(const n of OG.notes){if(n.hit||n.miss)continue;const d=Math.abs(now-n.t);if(d<500)near=Math.max(near,1-d/500);}
+  OG.flash=Math.max(0,OG.flash-dt*3);const glow=Math.max(near*.6,OG.flash);
+  ctx.strokeStyle=`rgba(${p.c25},${.35+.6*glow})`;ctx.lineWidth=7;ctx.shadowColor=`rgba(${p.c25},.8)`;ctx.shadowBlur=10+22*glow;
+  ctx.beginPath();ctx.moveTo(g.lanes[0]-g.lw*.45,g.line);ctx.lineTo(g.lanes[3]+g.lw*.45,g.line);ctx.stroke();ctx.restore();
+  ctx.save();ctx.font=`700 ${Math.round(r*.7)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+  g.lanes.forEach((x,i)=>{ctx.fillStyle='rgba(200,230,255,.45)';ctx.fillText(OG_KANA[i],x,g.line+r*1.5);});
+  // 降りてくる光の玉（カタカナ入り）
+  for(const n of OG.notes){
+    const k=(now-(n.t-OG_FALL))/OG_FALL;if(k<0)continue;
+    if(!n.hit&&!n.miss&&now-n.t>OG_LATE)n.miss=true;
+    if(n.hit){continue;}
+    const y=g.top+(g.line-g.top)*k,x=g.lanes[n.lane];
+    const a=n.miss?Math.max(0,1-(now-n.t-OG_LATE)/500):clamp(k*4);if(a<=0)continue;
+    drawOrb(x,y,r,a*(n.miss?.5:1),p);
+    ctx.fillStyle=`rgba(2,20,40,${.85*a})`;ctx.fillText(OG_KANA[n.lane],x,y+1);
+  }
+  ctx.restore();
+  if(OG.on&&now>OG.end){OG.on=false;ogEnd();}
+}
+function ogEnd(){
+  const hit=OG.notes.filter(n=>n.hit).length,all=OG.notes.length;
+  $('ogCue').innerHTML='';$('ogEndText').innerHTML=`${all} 個の光のうち、<b>${hit}</b> 個が弾けました。<br>また明日も、声で光を弾きましょう`;
+  $('ogEnd').style.display='flex';
+  try{store.set('oralLast',{at:new Date().toISOString(),v:'og-0.1',hit,all,offsetsMs:OG.offsets,extraOnsets:OG.extra,beatMs:OG_BEAT});}catch(e){}   // 端末の中だけ（タイミングの加減を決める手がかり）
+}
+function ogLeave(){OG=null;micStop();$('play').appendChild($('count'));show('home');}
+$('ogGo').addEventListener('click',openOg);
+$('ogMic').addEventListener('click',ogMicGo);
+$('ogAgain').addEventListener('click',ogStart);
+$('ogBack').addEventListener('click',ogLeave);
+$('ogQuit').addEventListener('click',ogLeave);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&scene==='og')ogLeave();});
 
 // ================= やめたとき：どこでやめたかを残す =================
 // 途中でやめた記録は、それ自体が大事な手がかり（どの段の何秒目で離れたか）。端末の中だけに残す
@@ -1190,6 +1303,7 @@ function frame(now){
   if(suck){const k=clamp((now-suck.t0)/900);logo.s=Math.max(0,1-easeInBack(k));logo.a=1-k*k;if(k>=1){suck=null;guide(0);}}
   if(scene==='home'||suck)drawHomeLogos(t,dt);
   if(scene==='voice')vFrame(now,dt);
+  if(scene==='og')ogFrame(now,dt);
   if(scene==='jol')jolDraw(now,dt);
   if(scene==='rec'){   // わたしの夜空：遊んだ日ごとに星。日をつなぐ淡い線で星座に。今日の星は光の玉
     const b=$('skyBox').getBoundingClientRect();
