@@ -19,8 +19,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JOLiL">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@800&display=swap" rel="stylesheet">
+<!-- 12-27：ロゴの字は jolil.jp に置いた Inter ExtraBold（SIL OFL 1.1、/fonts/OFL-Inter.txt。J が線の上に座る）。JOLiL の PC・紙と同じ字。Google の字の配信には頼らない -->
+<style>@font-face{font-family:"JOLiL Logo";src:url("/fonts/inter-latin-800-normal.woff2") format("woff2");font-weight:800;font-display:block}</style>
 <style>
 /* VOICE: 静かな夜にやさしく遊ぶ。高齢の方にも読める大きさと、短い言葉
    IDEA: JOLiL と同じ「光の玉」。ロゴの小文字 o に玉が宿り、ゲームの玉も同じ光（光の玉_デザイン指示書のとおり）
@@ -212,6 +212,9 @@ details.raw button{min-height:40px;border-radius:20px;border:1px solid rgba(140,
 #jol>*{flex-shrink:0}
 #jol h2{margin:0;font-size:clamp(20px,4.6vw,26px)}
 .jcard{width:min(560px,100%);background:rgba(10,24,44,.55);border:1px solid rgba(140,210,255,.18);border-radius:20px;padding:14px 16px;opacity:0;transform:translateY(12px);transition:opacity .6s,transform .6s}
+.jcard.pro{border-color:rgba(240,190,90,.75)}.jcard.ev{border-color:rgba(110,195,255,.6)}
+.jmode{display:inline-block;margin-left:8px;padding:1px 10px;border-radius:12px;font-size:12.5px;font-weight:700;vertical-align:middle;border:1.5px solid}
+.jmode.pro{color:#ffd88a;border-color:rgba(240,190,90,.9);background:rgba(240,190,90,.12)}.jmode.ev{color:#9cd8ff;border-color:rgba(110,195,255,.9);background:rgba(110,195,255,.1)}
 .jcard.up{opacity:1;transform:none}
 .jcard .when{font-size:19px;font-weight:700;color:var(--h)}
 .jcard .who{font-size:14px;color:var(--s);margin-bottom:6px}
@@ -341,7 +344,7 @@ function drawParts(dt){
 }
 
 // ================= ロゴ「MEMoL」：小文字 o に光の玉が宿る =================
-const LOGO_FONT=fs=>`800 ${fs}px "Segoe UI","Open Sans","Arial Rounded MT Bold",Arial,sans-serif`;
+const LOGO_FONT=fs=>`800 ${fs}px "JOLiL Logo","Segoe UI","Arial Rounded MT Bold",Arial,sans-serif`;   // 12-27：JOLiL の PC・紙・看板と同じ字
 const logo={s:1,a:1,orb:{x:0,y:0,vx:0,vy:0,ready:false},trail:[],trail2:[]};
 // 12-18 若「メモルとオラルは同じ画面。メモルの右下にオラルのロゴと光の玉。押すと二つの光の玉がローテーションするように回って入れ替わり、題名が変わる」
 let APP=location.hash==='#oral'?'oral':'memol';
@@ -839,11 +842,23 @@ function kFrame(now,dt){
     const lt=K.lit[i]>=0?(now-K.lit[i]):-1;
     if(lt>=0&&lt<K_ON_MS+120){const up=clamp(lt/80),down=1-clamp((lt-(K_ON_MS-120))/240),L=up*down;
       ctx.save();ctx.globalCompositeOperation='lighter';
-      const g2=ctx.createRadialGradient(b.cx,b.cy,w*.05,b.cx,b.cy,w*.9);g2.addColorStop(0,`rgba(200,240,255,${.85*L})`);g2.addColorStop(.45,`rgba(110,195,255,${.55*L})`);g2.addColorStop(1,'rgba(40,120,255,0)');
+      const g2=ctx.createRadialGradient(b.cx,b.cy,w*.05,b.cx,b.cy,w*.9);g2.addColorStop(0,`rgba(200,240,255,${.45*L})`);g2.addColorStop(.45,`rgba(110,195,255,${.28*L})`);g2.addColorStop(1,'rgba(40,120,255,0)');
       ctx.fillStyle=g2;ctx.fillRect(b.cx-w,b.cy-h,w*2,h*2);ctx.restore();
-      ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fillStyle=`rgba(150,215,255,${.35*L})`;ctx.fill();}
+      ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fillStyle=`rgba(150,215,255,${.16*L})`;ctx.fill();}
     else if(lt>=K_ON_MS+120)K.lit[i]=-1;
     ctx.strokeStyle=`rgba(${bd>gl?'255,160,170':'150,215,255'},${.22+.55*Math.max(gl,bd)})`;ctx.lineWidth=1.5;ctx.stroke();
+  });
+  // 12-27 若「おなじみの光の玉が、マスの裏から浮かび上がる感じに」「押したときに、もう少し気持ちいい演出を」
+  const p=pal('blue','blue',0),R0=g.cell*.15;
+  g.blocks.forEach((b,i)=>{
+    const lt=K.lit&&K.lit[i]>=0?(now-K.lit[i]):-1;   // 見せる番：奥から浮かび上がり（小さく淡く→ふくらむ）、灯ったまま、すっと沈む
+    if(lt>=0&&lt<K_ON_MS+120){const up=clamp(lt/140),e=1-Math.pow(1-up,3),down=1-clamp((lt-(K_ON_MS-100))/220);
+      drawOrb(b.cx,b.cy+(1-e)*R0*.6,R0*(.35+.65*e)*(1+.06*Math.sin(lt/60)),e*down,p);}
+    const tp=K.fx&&K.fx[i];                      // 触れた番：玉がぽんと咲き、光の輪が広がる
+    if(tp){const k=(now-tp.t)/520;if(k>=1){K.fx[i]=null;return;}
+      if(tp.ok){const pop=k<.25?1+.35*(k/.25):1.35-.35*clamp((k-.25)/.3);drawOrb(b.cx,b.cy,R0*pop,1-clamp((k-.45)/.55),p);
+        ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle=`rgba(${p.c25},${.75*(1-k)})`;ctx.lineWidth=3*(1-k)+.5;
+        ctx.beginPath();ctx.arc(b.cx,b.cy,R0*(1.2+3.2*k),0,Math.PI*2);ctx.stroke();ctx.restore();}}
   });
 }
 function kLight(i,now){if(!K.lit)K.lit=Array(9).fill(-1);K.lit[i]=now;kPop(i,2.2);}
@@ -858,7 +873,8 @@ $('trail').addEventListener('pointerdown',e=>{
   const iti=K.lastTap!=null?Math.round(tAbs-K.lastTap):null;K.lastTap=tAbs;
   run.events.push({t:ms(tAbs),type:'tap',phase:K.phase.key,block:i,expected:want,pos:K.pos,correct:ok,itiMs:iti,rtFromInputMs:K.pos===0?Math.round(tAbs-K.inputAt):null});
   const b=g.blocks[i],tn=performance.now();
-  kPop(i,2.4);   // 12-26：玉は飛ばさない。触れたマスがほのかに灯って応える
+  kPop(i,2.4);   // 12-26：玉は飛ばさない
+  if(!K.fx)K.fx=Array(9).fill(null);K.fx[i]={t:performance.now(),ok};if(ok)burst(b.cx,b.cy,pal('blue','blue',0),14);   // 12-27：正しく触れたら、玉が咲いて光が散る
   if(ok){K.glow[i]=1;tone(SCALE[i%SCALE.length],170,.13);K.pos++;if(K.pos>=K.seq.length)kResult(true,performance.now());}
   else{K.bad[i]=.8;tone(247,220,.09,'triangle');kResult(false,performance.now());}
 });
@@ -1149,12 +1165,14 @@ function jCard(r,label){
     jEl('thead',{},[jEl('tr',{},[jEl('th',{text:''}),jEl('th',{},[jEl('span',{class:'dk',style:'background:#4fc3ff'}),'開眼']),
       jEl('th',{},[jEl('span',{class:'dk',style:'background:#f0a046'}),'閉眼']),jEl('th',{text:'ロンベルグ率'})])]),
     jEl('tbody',{},rows.map(([k,u,a,b,p])=>jEl('tr',{},[jEl('td',{class:'k'},[k,jEl('small',{text:u})]),jEl('td',{class:'v',text:jf0(a)}),jEl('td',{class:'v',text:b==null?'—':jf0(b)}),jEl('td',{class:'v',text:p})])))]);
-  const head=jEl('div',{class:'when',text:jWhen(r)});if(label)head.append(jEl('span',{class:'mihon',style:'background:#9cc4e2',text:label}));
+  // 12-27 若：プロモード（60秒）とイベントモード（30秒）を枠の色と文字で見分ける（総軌跡長などは測る時間で大きさが変わるため）
+  const ps=jnum(r.jolil&&r.jolil.facts&&r.jolil.facts.planned_s),pro=ps>=60;
+  const head=jEl('div',{class:'when',text:jWhen(r)});if(ps)head.append(jEl('span',{class:'jmode '+(pro?'pro':'ev'),text:pro?'プロモード（60秒）':`イベントモード（${ps}秒）`}));if(label)head.append(jEl('span',{class:'mihon',style:'background:#9cc4e2',text:label}));
   const kids=[head,jEl('div',{class:'who',text:`${age}・${JSEX[r.sex]||'—'}`}),tab],calc=(r.jolil&&r.jolil.calc)||{};
   if(r.outcome==='closedDeclined')kids.push(jEl('div',{class:'jnote',text:'閉眼の測定は、ご本人の希望で行いませんでした。'}));
   else if(calc.closed_stop_reason)kids.push(jEl('div',{class:'jnote',text:`閉眼の測定は、安全のため ${Number(calc.closed_hold_s).toFixed(1)} 秒で終えました。`}));
   else if(r.outcome!=='completed')kids.push(jEl('div',{class:'jnote',text:'測定は途中で終えました。'}));
-  const card=jEl('div',{class:'jcard'},kids);requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('up')));return card;
+  const card=jEl('div',{class:'jcard'+(ps?(pro?' pro':' ev'):'')},kids);requestAnimationFrame(()=>requestAnimationFrame(()=>card.classList.add('up')));return card;
 }
 // 右上の JOLiL のロゴ（JOLiL と同じ形：「JOL」＋点のない「ı」＋「L」。点の場所に光の玉が止まる）
 const JOL={phase:'none',t0:0,lit:false,from:null,uuid:null,logoA:1,memolA:0,orbAt:null};
@@ -1219,7 +1237,7 @@ async function openJol(uuid){
   const showAll=()=>{
     out.append(jEl('h2',{text:'今日の JOLiL の結果'}),jCard(main));
     const keys=jolKeys();
-    if(jolSaved(keys,uuid)){out.append(jEl('div',{class:'jok',text:'この記録は、memol にメモしてあります。'}),jEl('button',{class:'btn ghost',type:'button',text:'わたしの記録を見る',onclick:()=>{openRec();jolRec();}}));}
+    if(jolSaved(keys,uuid)){out.append(jEl('div',{class:'jok',text:'この記録は、わたしの記録にメモしてあります。'}),jEl('button',{class:'btn ghost',type:'button',text:'わたしの記録を見る',onclick:()=>{openRec();jolRec();}}));}
     else{const box=jEl('div',{class:'jsave'});
       box.append(jEl('button',{class:'btn',type:'button',text:'わたしの記録としてメモする',onclick:()=>jolMemo(box,null)}),
                  jEl('button',{class:'small',type:'button',text:'家族など、ほかの人の記録としてメモする',onclick:()=>{const n=(prompt('どなたの記録ですか？（呼び名はこのスマホの中だけに残ります）','')||'').trim().slice(0,20);if(n)jolMemo(box,n);}}));
@@ -1249,7 +1267,7 @@ async function jolRec(){
   if(k.mine.length){const g=await gather(k.mine);kids.push(...g.recs.map(r=>jCard(r)));if(g.pend)kids.push(jEl('div',{class:'jnote',text:`まだ届いていない記録が ${g.pend} 件あります。`}));}
   const groups={};k.others.forEach(o=>(groups[o.name]=groups[o.name]||[]).push(o));
   for(const [n,list] of Object.entries(groups)){const g=await gather(list);kids.push(jEl('div',{class:'jnote',text:`${n} さんの記録`}),...g.recs.map(r=>jCard(r,n)));if(g.pend)kids.push(jEl('div',{class:'jnote',text:`まだ届いていない記録が ${g.pend} 件あります。`}));}
-  $('jolilText').textContent='memol にメモした JOLiL（ふらつき）の結果です。';
+  $('jolilText').textContent='メモしてある JOLiL（ふらつき）の結果です。';
   box.replaceChildren(...kids);
 }
 
@@ -1327,7 +1345,7 @@ function frame(now){
   if(scene==='result')radarStep(now);
   requestAnimationFrame(frame);
 }
-(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>{requestAnimationFrame(frame);jolRoute();});
+(document.fonts?document.fonts.load('800 40px "JOLiL Logo"').catch(()=>{}).then(()=>document.fonts.ready):Promise.resolve()).then(()=>{requestAnimationFrame(frame);jolRoute();});
 // QR（https://jolil.jp/record/#j=UUID、12-26 決定）から来たとき
 function jolRoute(){const m=/^#j=([0-9a-fA-F-]{36})$/.exec(location.hash);if(m)openJol(m[1].toLowerCase());}
 addEventListener('hashchange',jolRoute);
