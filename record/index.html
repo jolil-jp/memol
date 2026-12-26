@@ -759,8 +759,8 @@ function kGeom(){
 function kSeq(n){const s=[];while(s.length<n){const i=(Math.random()*9)|0;if(i!==s[s.length-1]&&!(s.length>1&&i===s[s.length-2]))s.push(i);}return s;}
 function kStartPhase(){
   const p=PHASES[pi],now=performance.now();
-  if(pi===0&&run)run.settings.kiseki={start:p.start,onMs:K_ON_MS,gapMs:K_GAP_MS,idleMs:K_IDLE_MS,maxTrials:p.maxTrials,capSec:p.capSec,stopAfterFailsAtLen:2,scoringVersion:K_SCORING_VERSION};
-  if(!K||pi===0)K={on:true,glow:Array(9).fill(0),bad:Array(9).fill(0),orb:{x:W/2,y:H*.54,vx:0,vy:0,a:0,tx:W/2,ty:H*.54},trail:[],best:{}};
+  if(pi===0&&run)run.settings.kiseki={start:p.start,onMs:K_ON_MS,gapMs:K_GAP_MS,jitter:0.1,slowAfterLen:4,slowMaxStepMs:K_STEP_MS+400,idleMs:K_IDLE_MS,maxTrials:p.maxTrials,capSec:p.capSec,stopAfterFailsAtLen:2,scoringVersion:K_SCORING_VERSION};
+  if(!K||pi===0)K={itiLog:[],on:true,glow:Array(9).fill(0),bad:Array(9).fill(0),orb:{x:W/2,y:H*.54,vx:0,vy:0,a:0,tx:W/2,ty:H*.54},trail:[],best:{}};
   Object.assign(K,{on:true,phase:p,phStart:now,len:p.kind==='delay'?Math.max(3,(K.best.A||3)-1):p.start,trials:0,failAtLen:0,mode:'idle'});
   run.phases.push({key:p.key,kind:p.kind,startMs:ms(now),endMs:null});
   run.events.push({t:ms(now),type:'phaseStart',phase:p.key,kind:p.kind});
@@ -778,7 +778,13 @@ function kTrial(){
   const p=K.phase,now=performance.now();
   if(K.trials>=p.maxTrials||now-K.phStart>p.capSec*1000){kEndPhase();return;}
   K.seq=kSeq(K.len);K.pos=0;K.trials++;kDots();K.lastTap=null;K.taps=[];
-  run.events.push({t:ms(now),type:'trialStart',phase:p.key,len:K.len,seq:K.seq.slice()});
+  // 12-27 若「早く判断できている人ほど、後半は光をゆっくりにして難しく」「初めから微かに速さが揺らいで、生きているように」
+  //   見せる間合い：ふだん0.6秒。長さが4つを超えたら、なぞるのが速い人ほど伸ばす（最長1秒、5つ目から6つ目にかけて段々に）
+  //   なぞる速さ＝正しく触れたときの、触れてから次に触れるまでの間（中央値）。0.3秒以下なら一番伸びる、0.7秒以上なら伸びない
+  {const it=(K.itiLog||[]).slice().sort((a,b)=>a-b),med=it.length>=3?it[it.length>>1]:null;
+    const quick=med==null?0:clamp((700-med)/400),ramp=clamp((K.len-4)/2);
+    K.stepMs=Math.round(K_STEP_MS+400*quick*ramp);K.onMs=Math.round(K.stepMs*.75);}
+  run.events.push({t:ms(now),type:'trialStart',phase:p.key,len:K.len,seq:K.seq.slice(),stepMs:K.stepMs});
   $('kcue').textContent='光るマスを、よく見ていてください';
   K.mode='show';K.showI=0;K.showAt=now+450;K.fl=null;K.trail=[];K.orb.a=0;   // 12-26：玉は使わない
 }
@@ -805,8 +811,8 @@ function kFrame(now,dt){
     if(K.showI<K.seq.length){
       const i=K.seq[K.showI];
       kLight(i,now);tone(SCALE[i%SCALE.length],200,.12);   // 12-26：マスが後ろからボワッと灯る
-      run.events.push({t:ms(now),type:'showStep',phase:K.phase.key,i:K.showI,block:i});
-      K.showI++;K.showAt=now+K_STEP_MS;
+      run.events.push({t:ms(now),type:'showStep',phase:K.phase.key,i:K.showI,block:i,onMs:K.onMs});
+      K.showI++;K.showAt=now+K.stepMs*(1+(Math.random()*.2-.1));   // ±1割の微かな揺らぎ（平均は変えない）
     }else if(now>=K.showAt){   // 最後のマスが消えたら、すぐ答える番
       if(K.phase.kind==='delay'){K.mode='hold';K.holdUntil=now+K_DELAY_MS;$('kcue').textContent='そのまま、覚えておいてください';}
       else kInput(now);
@@ -840,19 +846,19 @@ function kFrame(now,dt){
       ctx.globalCompositeOperation='lighter';ctx.fillStyle=gg;ctx.fill();ctx.globalCompositeOperation='source-over';}
     // 12-26：見せる番の灯り。マスの後ろから光がふくらみ（約0.08秒）、灯ったまま、K_ON_MS で消える
     const lt=K.lit[i]>=0?(now-K.lit[i]):-1;
-    if(lt>=0&&lt<K_ON_MS+120){const up=clamp(lt/80),down=1-clamp((lt-(K_ON_MS-120))/240),L=up*down;
+    if(lt>=0&&lt<(K.onMs||K_ON_MS)+120){const up=clamp(lt/80),down=1-clamp((lt-((K.onMs||K_ON_MS)-120))/240),L=up*down;
       ctx.save();ctx.globalCompositeOperation='lighter';
       const g2=ctx.createRadialGradient(b.cx,b.cy,w*.05,b.cx,b.cy,w*.9);g2.addColorStop(0,`rgba(200,240,255,${.45*L})`);g2.addColorStop(.45,`rgba(110,195,255,${.28*L})`);g2.addColorStop(1,'rgba(40,120,255,0)');
       ctx.fillStyle=g2;ctx.fillRect(b.cx-w,b.cy-h,w*2,h*2);ctx.restore();
       ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h);ctx.fillStyle=`rgba(150,215,255,${.16*L})`;ctx.fill();}
-    else if(lt>=K_ON_MS+120)K.lit[i]=-1;
+    else if(lt>=(K.onMs||K_ON_MS)+120)K.lit[i]=-1;
     ctx.strokeStyle=`rgba(${bd>gl?'255,160,170':'150,215,255'},${.22+.55*Math.max(gl,bd)})`;ctx.lineWidth=1.5;ctx.stroke();
   });
   // 12-27 若「おなじみの光の玉が、マスの裏から浮かび上がる感じに」「押したときに、もう少し気持ちいい演出を」
   const p=pal('blue','blue',0),R0=g.cell*.15;
   g.blocks.forEach((b,i)=>{
     const lt=K.lit&&K.lit[i]>=0?(now-K.lit[i]):-1;   // 見せる番：奥から浮かび上がり（小さく淡く→ふくらむ）、灯ったまま、すっと沈む
-    if(lt>=0&&lt<K_ON_MS+120){const up=clamp(lt/140),e=1-Math.pow(1-up,3),down=1-clamp((lt-(K_ON_MS-100))/220);
+    if(lt>=0&&lt<(K.onMs||K_ON_MS)+120){const up=clamp(lt/140),e=1-Math.pow(1-up,3),down=1-clamp((lt-((K.onMs||K_ON_MS)-100))/220);
       drawOrb(b.cx,b.cy+(1-e)*R0*.6,R0*(.35+.65*e)*(1+.06*Math.sin(lt/60)),e*down,p);}
     const tp=K.fx&&K.fx[i];                      // 触れた番：玉がぽんと咲き、光の輪が広がる
     if(tp){const k=(now-tp.t)/520;if(k>=1){K.fx[i]=null;return;}
@@ -871,6 +877,7 @@ $('trail').addEventListener('pointerdown',e=>{
   const tAbs=e.timeStamp&&e.timeStamp>run.t0?e.timeStamp:performance.now();
   const want=K.phase.kind==='backward'?K.seq[K.seq.length-1-K.pos]:K.seq[K.pos],ok=i===want;
   const iti=K.lastTap!=null?Math.round(tAbs-K.lastTap):null;K.lastTap=tAbs;
+  if(i===(K.phase.kind==='backward'?K.seq[K.seq.length-1-K.pos]:K.seq[K.pos])&&iti!=null){(K.itiLog=K.itiLog||[]).push(iti);}   // 12-27：なぞる速さの手がかり
   run.events.push({t:ms(tAbs),type:'tap',phase:K.phase.key,block:i,expected:want,pos:K.pos,correct:ok,itiMs:iti,rtFromInputMs:K.pos===0?Math.round(tAbs-K.inputAt):null});
   const b=g.blocks[i],tn=performance.now();
   kPop(i,2.4);   // 12-26：玉は飛ばさない
@@ -934,10 +941,10 @@ async function micStart(){
   if(V.on)return true;
   try{V.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});}catch(e){return 'mic';}
   try{
-    V.ac=new (window.AudioContext||window.webkitAudioContext)();await V.ac.resume();V.sr=V.ac.sampleRate;
+    if(!V.ac)V.ac=new (window.AudioContext||window.webkitAudioContext)();await V.ac.resume();V.sr=V.ac.sampleRate;
     const src=V.ac.createMediaStreamSource(V.stream),pr=V.ac.createScriptProcessor(512,1,1);
     pr.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0);e.outputBuffer.getChannelData(0).fill(0);vBuf(x);};
-    src.connect(pr);pr.connect(V.ac.destination);V.pr=pr;V.on=true;return true;
+    src.connect(pr);pr.connect(V.ac.destination);V.pr=pr;V.src=src;V.on=true;return true;
   }catch(e){return 'audio';}
 }
 function micStop(){try{V.stream&&V.stream.getTracks().forEach(t=>t.stop());}catch(e){}try{V.pr&&V.pr.disconnect();V.ac&&V.ac.close();}catch(e){}V.on=false;V.stream=V.pr=V.ac=null;V.state='idle';}
@@ -960,7 +967,7 @@ function vBuf(x){
   V.level=rms>V.level?V.level+(rms-V.level)*.6:V.level+(rms-V.level)*.08;   // 見た目用：すばやく膨らみ、ゆっくり縮む
   if(V.state==='idle'){
     if(rms<V.floor*2.2)V.floor=Math.max(.0008,V.floor*.97+rms*.03);   // 静かなときの音の大きさを覚えておく
-    if(rms>Math.max(V.floor*5,.006)&&now-V.lastOn>140){V.state='cap';V.lastOn=now;V.cap={start:V.n-x.length-64,t:now};}
+    if(rms>Math.max(V.floor*4,.0035)&&now-V.lastOn>140)   /* 12-27：聞こえない端末があったので少し下げた（.006→.0035、5倍→4倍） */{V.state='cap';V.lastOn=now;V.cap={start:V.n-x.length-64,t:now};}
   }
   if(V.state==='cap'&&V.n-V.cap.start>=1024){
     const w=new Float32Array(1024);for(let i=0;i<1024;i++)w[i]=V.ring[(V.cap.start+i)&16383];
@@ -1049,27 +1056,39 @@ $('vBack').addEventListener('click',()=>{V.mode=V.model?'free':V.mode;show('home
 //   第1段は声の「ある・なし」と「タイミング」だけを見る。どの音を言ったかは見分けないし、見分けたとも表示しない。
 //   声を出している間は音を鳴らさない（自分の声と混ざらないように）。合図は、始まる前の3・2・1と、目で見る予告で伝える。
 //   速さや回数を、医療の物差しには使わない。録音もしない
+// 12-27 若「見た目にこだわって」「線の下のパタカラは要らない」「弾ける爽快感を」「体操が目的。推奨される1日〇セットの分をやらせる。1回ずつはだるくない程度」
+//   1セット＝パ8回→タ8回→カ8回→ラ8回→パタカラ4回→まぜこぜ8回（日本歯科医師会のリーフレットの「各発音8回を2セット」に合わせた）。約45秒
+//   1日の目安は2セット（同じリーフレット）。食事の前がよいとされる（山形県の資料など）。今日何セットやったかは端末の中だけに残す
 const OG_KANA=['パ','タ','カ','ラ'];
-const OG_PATTERNS=[[0,1,2,3],[0,1,2,3],[3,2,1,0],[3,2,1,0],[1,2,3,0],[1,2,3,0]];   // パタカラ×2、ラカタパ×2、タカラパ×2
-const OG_BEAT=900, OG_REST=1, OG_FALL=2000, OG_EARLY=230, OG_LATE=330;   // 1音の間（ミリ秒）／型と型の間の休み（拍）／降りる時間／早め・遅めの許し
+const OG_SETS_PER_DAY=2, OG_BEAT=780, OG_FALL=2100, OG_EARLY=240, OG_LATE=340;
+function ogPlan(){   // 1セットの型。グループの間は1拍休む
+  const g=[{label:'「パ」を8回',lanes:Array(8).fill(0)},{label:'「タ」を8回',lanes:Array(8).fill(1)},{label:'「カ」を8回',lanes:Array(8).fill(2)},{label:'「ラ」を8回',lanes:Array(8).fill(3)},
+    {label:'「パタカラ」を4回',lanes:[].concat(...Array(4).fill([0,1,2,3]))},{label:'まぜこぜ',lanes:Array.from({length:8},()=>Math.floor(Math.random()*4))}];
+  return g;
+}
 let OG=null;
-function ogGeom(){const lw=Math.min(W*.2,110),x0=W/2-lw*1.5;return {lanes:[0,1,2,3].map(i=>x0+i*lw),lw,top:H*.2,line:H*.8};}
-function openOg(){show('og');$('ogEnd').style.display='none';$('ogCue').innerHTML='光の玉が線に重なったら、<br>声を出しましょう';
+function ogGeom(){const lw=Math.min(W*.2,110),x0=W/2-lw*1.5;return {lanes:[0,1,2,3].map(i=>x0+i*lw),lw,top:H*.17,line:H*.8};}
+const ogToday=()=>{const d=store.get('oralDays',{}),k=today();return {d,k,n:d[k]||0};};
+function openOg(){show('og');$('ogEnd').style.display='none';const t=ogToday();
+  $('ogCue').innerHTML=`光の玉が線に重なったら、<br>声を出しましょう<br><small style="font-weight:400;color:var(--s)">今日 ${t.n} / ${OG_SETS_PER_DAY} セット</small>`;
   $('ogMic').style.display=V.on?'none':'';if(V.on)ogStart();}
-async function ogMicGo(){const r=await micStart();
+async function ogMicGo(){
+  // 12-27：マイクが働かない端末があった → 押したその場で音の仕組みを起こしてから、マイクを頼む（iPhone は押した直後でないと音の仕組みが目を覚まさない）
+  try{if(!V.ac){V.ac=new (window.AudioContext||window.webkitAudioContext)();}V.ac.resume();}catch(e){}
+  const r=await micStart();
   if(r!==true){$('ogCue').innerHTML=r==='mic'?'マイクを使えませんでした<br><small style="font-weight:400">マイクの使用を許可してから、もう一度お試しください</small>':'音の仕組みを始められませんでした';return;}
   $('ogMic').style.display='none';ogStart();}
 function ogStart(){
-  const notes=[];let beat=0;
-  OG_PATTERNS.forEach(pt=>{pt.forEach(l=>{notes.push({lane:l,beat,hit:false,miss:false,id:notes.length});beat++;});beat+=OG_REST;});
-  const now=performance.now(),t0=now+3200+OG_FALL;   // 3・2・1 のあと、最初の玉が降りてくる
-  notes.forEach(n=>n.t=t0+n.beat*OG_BEAT);
-  OG={on:true,t0,notes,end:notes[notes.length-1].t+1200,flash:0,offsets:[],extra:0};
+  const plan=ogPlan(),notes=[],groups=[];let beat=0;
+  plan.forEach(g=>{groups.push({label:g.label,beat});g.lanes.forEach(l=>{notes.push({lane:l,beat,hit:false,miss:false});beat++;});beat+=1;});
+  const now=performance.now(),t0=now+3200+OG_FALL;
+  notes.forEach(n=>n.t=t0+n.beat*OG_BEAT);groups.forEach(g=>g.t=t0+g.beat*OG_BEAT);
+  OG={on:true,t0,notes,groups,end:notes[notes.length-1].t+1300,flash:0,fx:[],offsets:[],extra:0,combo:0,best:0,level:0};
   $('ogEnd').style.display='none';
   const el=$('count');let n=3;$('og').appendChild(el);   // 3・2・1（声を出す前なので、ここは音を鳴らしてよい）
   const tick=()=>{if(scene!=='og'||!OG)return;el.textContent=n>0?n:'';el.style.transition='none';el.style.opacity=1;el.style.transform='scale(.4)';
     requestAnimationFrame(()=>{el.style.transition='transform .35s cubic-bezier(.3,1.6,.5,1),opacity .6s .35s';el.style.transform='scale(1)';el.style.opacity=0;});
-    if(n>0){tone(660,150);n--;setTimeout(tick,1000);}else{tone(990,260);setTimeout(()=>$('play').appendChild(el),700);$('ogCue').innerHTML='線に重なったら、声を';}};
+    if(n>0){tone(660,150);n--;setTimeout(tick,1000);}else{tone(990,260);setTimeout(()=>$('play').appendChild(el),700);}};
   tick();
 }
 function ogOnset(tOn){
@@ -1077,40 +1096,69 @@ function ogOnset(tOn){
   if(tOn<OG.t0-OG_EARLY-400)return;   // 始まる前（3・2・1 の音を拾ったときなど）は数えない
   let best=null;
   for(const n of OG.notes){if(n.hit||n.miss)continue;const d=tOn-n.t;if(d>=-OG_EARLY&&d<=OG_LATE&&(!best||Math.abs(d)<Math.abs(best.d)))best={n,d};}
-  if(best){best.n.hit=true;best.n.hitAt=performance.now();OG.offsets.push(Math.round(best.d));const g=ogGeom();
-    burst(g.lanes[best.n.lane],g.line,pal('blue','blue',0),22);OG.flash=1;}
+  if(best){const n=best.n,g=ogGeom(),x=g.lanes[n.lane],p=pal('blue','blue',0);n.hit=true;OG.offsets.push(Math.round(best.d));
+    OG.combo++;OG.best=Math.max(OG.best,OG.combo);OG.flash=1;
+    OG.fx.push({x,y:g.line,t:performance.now(),lane:n.lane,big:OG.combo%8===0});
+    burst(x,g.line,p,OG.combo%8===0?46:30);}
   else OG.extra++;
 }
 function ogFrame(now,dt){
   if(!OG)return;const g=ogGeom(),p=pal('blue','blue',0),r=Math.min(g.lw*.3,30);
-  // 縦の細い筋と、手前の太い判定線
+  OG.level+=((V.level||0)-OG.level)*Math.min(1,dt*12);const lv=clamp(OG.level*30);   // 声の大きさ（マイクが聞こえている印）
   ctx.save();ctx.lineCap='round';
-  g.lanes.forEach(x=>{ctx.strokeStyle='rgba(150,215,255,.14)';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x,g.top-40);ctx.lineTo(x,g.line+30);ctx.stroke();});
-  // 線は、玉が近づくほど灯る（目で見る予告）
-  let near=0;if(OG.on)for(const n of OG.notes){if(n.hit||n.miss)continue;const d=Math.abs(now-n.t);if(d<500)near=Math.max(near,1-d/500);}
-  OG.flash=Math.max(0,OG.flash-dt*3);const glow=Math.max(near*.6,OG.flash);
-  ctx.strokeStyle=`rgba(${p.c25},${.35+.6*glow})`;ctx.lineWidth=7;ctx.shadowColor=`rgba(${p.c25},.8)`;ctx.shadowBlur=10+22*glow;
-  ctx.beginPath();ctx.moveTo(g.lanes[0]-g.lw*.45,g.line);ctx.lineTo(g.lanes[3]+g.lw*.45,g.line);ctx.stroke();ctx.restore();
-  ctx.save();ctx.font=`700 ${Math.round(r*.7)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
-  g.lanes.forEach((x,i)=>{ctx.fillStyle='rgba(200,230,255,.45)';ctx.fillText(OG_KANA[i],x,g.line+r*1.5);});
+  // 縦の筋：上ほど淡い光の糸。玉が近い筋だけ、ほのかに明るむ
+  g.lanes.forEach((x,i)=>{let near=0;for(const n of OG.notes){if(n.lane!==i||n.hit||n.miss)continue;const d=n.t-now;if(d>-200&&d<OG_FALL)near=Math.max(near,1-Math.abs(d)/OG_FALL);}
+    const gr=ctx.createLinearGradient(0,g.top-60,0,g.line);gr.addColorStop(0,`rgba(${p.c25},0)`);gr.addColorStop(1,`rgba(${p.c25},${.10+.22*near})`);
+    ctx.strokeStyle=gr;ctx.lineWidth=1.2+1.6*near;ctx.beginPath();ctx.moveTo(x,g.top-60);ctx.lineTo(x,g.line);ctx.stroke();});
+  // 判定線：太い光の帯。玉が近づくほど灯り、声に合わせて息をする。弾けた瞬間にぱっと明るむ
+  let near=0;if(OG.on)for(const n of OG.notes){if(n.hit||n.miss)continue;const d=Math.abs(now-n.t);if(d<450)near=Math.max(near,1-d/450);}
+  OG.flash=Math.max(0,OG.flash-dt*3.2);const glow=Math.max(near*.55,OG.flash,lv*.5);
+  const x0=g.lanes[0]-g.lw*.48,x1=g.lanes[3]+g.lw*.48;
+  ctx.globalCompositeOperation='lighter';
+  const band=ctx.createLinearGradient(0,g.line-18,0,g.line+18);band.addColorStop(0,'rgba(0,0,0,0)');band.addColorStop(.5,`rgba(${p.c25},${.10+.25*glow})`);band.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=band;ctx.fillRect(x0-20,g.line-18,x1-x0+40,36);
+  ctx.strokeStyle=`rgba(${p.c10},${.55+.45*glow})`;ctx.lineWidth=4+3*glow;ctx.shadowColor=`rgba(${p.c25},.9)`;ctx.shadowBlur=12+26*glow;
+  ctx.beginPath();ctx.moveTo(x0,g.line);ctx.lineTo(x1,g.line);ctx.stroke();ctx.shadowBlur=0;
+  // 線の上の4つの受け皿（玉が着く場所）：淡い輪
+  g.lanes.forEach(x=>{ctx.strokeStyle=`rgba(${p.c25},${.22+.3*glow})`;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,g.line,r*1.05,0,Math.PI*2);ctx.stroke();});
+  ctx.globalCompositeOperation='source-over';
   // 降りてくる光の玉（カタカナ入り）
+  ctx.font=`800 ${Math.round(r*.78)}px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
   for(const n of OG.notes){
-    const k=(now-(n.t-OG_FALL))/OG_FALL;if(k<0)continue;
-    if(!n.hit&&!n.miss&&now-n.t>OG_LATE)n.miss=true;
-    if(n.hit){continue;}
-    const y=g.top+(g.line-g.top)*k,x=g.lanes[n.lane];
-    const a=n.miss?Math.max(0,1-(now-n.t-OG_LATE)/500):clamp(k*4);if(a<=0)continue;
-    drawOrb(x,y,r,a*(n.miss?.5:1),p);
-    ctx.fillStyle=`rgba(2,20,40,${.85*a})`;ctx.fillText(OG_KANA[n.lane],x,y+1);
+    const k=(now-(n.t-OG_FALL))/OG_FALL;if(k<0||n.hit)continue;
+    if(!n.miss&&now-n.t>OG_LATE){n.miss=true;OG.combo=0;}
+    const e=k<1?k:1+(k-1)*.6,y=g.top+(g.line-g.top)*e,x=g.lanes[n.lane];
+    const a=n.miss?Math.max(0,1-(now-n.t-OG_LATE)/450):clamp(k*5);if(a<=0)continue;
+    const rr=r*(n.miss?.8:(.85+.15*clamp(k)));
+    drawOrb(x,y,rr,a*(n.miss?.35:1),p);
+    ctx.fillStyle=`rgba(255,255,255,${(n.miss?.3:.95)*a})`;ctx.shadowColor='rgba(0,40,90,.9)';ctx.shadowBlur=6;ctx.fillText(OG_KANA[n.lane],x,y+1);ctx.shadowBlur=0;
   }
-  ctx.restore();
+  // 弾けた跡：まぶしい閃き＋二重の光の輪＋上へ立ちのぼる光の柱
+  ctx.globalCompositeOperation='lighter';
+  OG.fx=OG.fx.filter(f=>now-f.t<700);
+  for(const f of OG.fx){const k=(now-f.t)/700,R=r*(1+(f.big?6:4.2)*Math.pow(k,.6));
+    const fl=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,r*2.4);fl.addColorStop(0,`rgba(255,255,255,${.9*(1-k)*(1-k)})`);fl.addColorStop(.4,`rgba(${p.c25},${.5*(1-k)})`);fl.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=fl;ctx.beginPath();ctx.arc(f.x,f.y,r*2.4,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=`rgba(${p.c10},${.9*(1-k)})`;ctx.lineWidth=3*(1-k)+.5;ctx.beginPath();ctx.arc(f.x,f.y,R,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle=`rgba(${p.c25},${.6*(1-k)})`;ctx.lineWidth=2*(1-k)+.5;ctx.beginPath();ctx.arc(f.x,f.y,R*.62,0,Math.PI*2);ctx.stroke();
+    const col=ctx.createLinearGradient(0,f.y-H*.35,0,f.y);col.addColorStop(0,'rgba(0,0,0,0)');col.addColorStop(1,`rgba(${p.c25},${.35*(1-k)})`);
+    ctx.fillStyle=col;ctx.fillRect(f.x-r*.5*(1-k*.5),f.y-H*.35,r*(1-k*.5),H*.35);}
+  ctx.globalCompositeOperation='source-over';ctx.restore();
+  // 上の案内：いまのグループ（パを8回 など）と、続けて弾けた数
+  if(OG.on){let cur=null;for(const gr of OG.groups){if(now>=gr.t-OG_FALL-600)cur=gr;}
+    const lab=cur?cur.label:'光の玉が線に重なったら、声を';if(OG.lastLab!==lab){OG.lastLab=lab;$('ogCue').innerHTML=lab+(OG.combo>=4?`<br><small style="font-weight:400;color:var(--s)">${OG.combo} 個つづけて弾けました</small>`:'');}
+    else if(OG.combo>=4&&OG.lastCombo!==OG.combo){OG.lastCombo=OG.combo;$('ogCue').innerHTML=lab+`<br><small style="font-weight:400;color:var(--s)">${OG.combo} 個つづけて弾けました</small>`;}}
   if(OG.on&&now>OG.end){OG.on=false;ogEnd();}
 }
 function ogEnd(){
-  const hit=OG.notes.filter(n=>n.hit).length,all=OG.notes.length;
-  $('ogCue').innerHTML='';$('ogEndText').innerHTML=`${all} 個の光のうち、<b>${hit}</b> 個が弾けました。<br>また明日も、声で光を弾きましょう`;
+  const hit=OG.notes.filter(n=>n.hit).length,all=OG.notes.length,t=ogToday();t.d[t.k]=t.n+1;
+  const keep={};Object.keys(t.d).sort().slice(-30).forEach(k=>keep[k]=t.d[k]);store.set('oralDays',keep);
+  const done=t.n+1;$('ogCue').innerHTML='';
+  $('ogEndText').innerHTML=`${all} 個の光のうち、<b>${hit}</b> 個が弾けました。<br>今日の口の体操　<b>${Math.min(done,OG_SETS_PER_DAY)} / ${OG_SETS_PER_DAY}</b> セット`+
+    (done<OG_SETS_PER_DAY?'<br><small>食事の前に、もう1セットどうぞ</small>':'<br><small>今日の分はできました。また明日も</small>');
+  $('ogAgain').textContent=done<OG_SETS_PER_DAY?'つづけて、もう1セット':'もう一度';
   $('ogEnd').style.display='flex';
-  try{store.set('oralLast',{at:new Date().toISOString(),v:'og-0.1',hit,all,offsetsMs:OG.offsets,extraOnsets:OG.extra,beatMs:OG_BEAT});}catch(e){}   // 端末の中だけ（タイミングの加減を決める手がかり）
+  try{store.set('oralLast',{at:new Date().toISOString(),v:'og-0.2',hit,all,bestCombo:OG.best,offsetsMs:OG.offsets,extraOnsets:OG.extra,beatMs:OG_BEAT});}catch(e){}   // 端末の中だけ（タイミングの加減を決める手がかり）
 }
 function ogLeave(){OG=null;micStop();$('play').appendChild($('count'));show('home');}
 $('ogGo').addEventListener('click',openOg);
